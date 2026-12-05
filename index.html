@@ -26,20 +26,7 @@ r.innerHTML='<div class="box">Checking... ⏳</div>';
 try{
 let res=await fetch('https://api.dexscreener.com/latest/dex/tokens/'+a);
 let d=await res.json();
-if(!d.pairs||!d.pairs.length){r.innerHTML='<div class="box"><h2 class="danger">⚠️ Token Not Found</h2><p>No liquidity found. Be very careful - this could be a scam or new token.</p></div>';return}
-let p=d.pairs[0];
-let price=parseFloat(p.priceUsd);
-let liq=p.liquidity?.usd||0;
-let vol=p.volume?.h24||0;
-let score=liq>1000000?88:liq>100000?65:liq>10000?45:25;
-let verdict=score>=70?'SAFE ✅':score>=50?'CAUTION ⚠️':'HIGH RISK 🚨';
-let color=score>=70?'safe':score>=50?'warn':'danger';
-r.innerHTML=`<div class="box"><h2>${p.baseToken.name} (${p.baseToken.symbol})</h2><h1 class="${color}">${verdict}</h1><p><b>Safety Score:</b> ${score}/100</p><p><b>Price:</b> $${price}</p><p><b>Liquidity:</b> $${liq.toLocaleString()}</p><p><b>24h Volume:</b> $${vol.toLocaleString()}</p><p><b>DEX:</b> ${p.dexId}</p><p><b>CoinGecko Verified:</b> Checking live price via CoinGecko API</p></div>`;
-let cg=await fetch('https://api.coingecko.com/api/v3/simple/price?ids=solana&vs_currencies=usd');
-let cgd=await cg.json();
-if(cgd.solana){r.innerHTML+=`<div class="box"><b>SOL Price (CoinGecko):</b> $${cgd.solana.usd}</div>`}
-}catch(e){r.innerHTML='<div class="box">Network error. Try again.</div>'}
-}
-</script>
-</body>
-</html>
+let pairs=d.pairs||[];
+if(!pairs.length){
+let s2=await fetch('https://api.dexscreener.com/latest/dex/search/?q='+a);
+let d
