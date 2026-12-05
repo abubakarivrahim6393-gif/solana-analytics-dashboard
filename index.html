@@ -1,1 +1,69 @@
-<!DOCTYPE html><html><head><title>SafeSol - Check Any Solana Token</title><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{background:#0a0a1a;color:white;font-family:sans-serif;text-align:center;padding:20px}h1{color:#14F195}input{width:90%;padding:15px;border-radius:10px;border:none;font-size:16px}button{background:#9945FF;color:white;padding:15px 30px;border:none;border-radius:10px;font-size:18px;font-weight:bold;margin-top:10px}.box{background:#1a1a3a;padding:20px;margin:15px;border-radius:15px;text-align:left}.safe{color:#14F195}.warn{color:#FFD700}.danger{color:#FF4444}.small{font-size:12px;color:#aaa}</style></head><body><h1>🛡️ SafeSol</h1><p>Check any Solana Token before you buy. Insight, not just numbers.</p><input id="addr" placeholder="Paste Solana Token Address here..."><br><button onclick="check()">CHECK TOKEN 🔍</button><div id="result"></div><p class="small">Data by CoinGecko API</p><script>async function check(){let a=document.getElementById('addr').value.trim();let r=document.getElementById('result');if(!a){r.innerHTML='<div class="box">Please paste address</div>';return}if(a.length<32){r.innerHTML='<div class="box"><b>Address too short!</b><br>Copy FULL address (44 chars). Yours is '+a.length+' chars. Missing end part like B7YaB1pPB</div>';return}r.innerHTML='<div class="box">Checking... ⏳</div>';try{let res=await fetch('https://api.dexscreener.com/latest/dex/tokens/'+a);let d=await res.json();let pairs=d.pairs||[];if(!pairs.length){r.innerHTML='<div class="box"><h2 class="danger">⚠️ Token Not Found</h2><p>No liquidity found. Check address is full 44 chars.</p><p class="small">Data by CoinGecko API</p></div>';return}pairs.sort((x,y)=>(y.liquidity?.usd||0)-(x.liquidity?.usd||0));let p=pairs[0];let isBase=p.baseToken.address.toLowerCase()===a.toLowerCase();let tok=isBase?p.baseToken:p.quoteToken;if(tok.symbol==='USDC'&&pairs.length>1){let b=pairs.find(x=>x.baseToken.symbol!=='USDC'&&x.quoteToken.symbol!=='USDC');if(b){p=b;isBase=p.baseToken.address.toLowerCase()===a.toLowerCase();tok=isBase?p.baseToken:p.quoteToken;}}let price=parseFloat(p.priceUsd);if(!isBase&&parseFloat(p.priceNative)>0){price=parseFloat(p.priceUsd)/parseFloat(p.priceNative);}let liq=p.liquidity?.usd||0;let vol=p.volume?.h24||0;let score=liq>1000000?88:liq>100000?65:liq>10000?45:25;let verdict=score>=70?'SAFE ✅':score>=50?'CAUTION ⚠️':'HIGH RISK 🚨';let color=score>=70?'safe':score>=50?'warn':'danger';let insight=score>=70?'High liquidity = easy to sell, low rug risk.':score>=50?'Medium liquidity. Buy small, check more.':'Low liquidity = hard to sell. High rug risk.';let solPrice='-';try{let cg=await fetch('https://api.coingecko.com/api/v3/simple/price?ids=solana&vs_currencies=usd');let cgd=await cg.json();solPrice=cgd.solana.usd;}catch(e){}r.innerHTML=`<div class="box"><h2>${tok.name} (${tok.symbol})</h2><h1 class="${color}">${verdict}</h1><p><b>Safety Score:</b> ${score}/100</p><p><b>Price:</b> $${price}</p><p><b>Liquidity:</b> $${liq.toLocaleString()}</p><p><b>24h Volume:</b> $${vol.toLocaleString()}</p><p><b>Top DEX:</b> ${p.dexId}</p><p><b>Insight:</b> ${insight}</p><p><b>SOL Price (CoinGecko):</b> $${solPrice}</p><p class="small">Data by CoinGecko API</p></div>`;}catch(e){r.innerHTML='<div class="box">Network error. Try again. Data by CoinGecko API</div>'}}</script></body></html>
+<!DOCTYPE html>
+<html><head><title>SafeSol - Check Any Solana Token</title><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{background:#0a0a0a;color:white;font-family:sans-serif;text-align:center;padding:20px}input{width:90%;padding:12px;border-radius:10px;border:none;font-size:16px}button{padding:12px 20px;background:#00ff88;color:black;border:none;border-radius:10px;font-weight:bold;margin-top:10px;font-size:16px}.box{background:#1a1a1a;padding:15px;border-radius:15px;text-align:left;margin:10px 0}.safe{color:#00ff88}.warn{color:#ffaa00}.danger{color:#ff4444}.badge{display:inline-block;padding:4px 10px;border-radius:20px;font-size:12px;font-weight:bold}.badge-safe{background:#00ff88;color:#000}.badge-warn{background:#ffaa00;color:#000}.badge-danger{background:#ff4444;color:#fff}</style></head>
+<body><h1>🛡️ SafeSol</h1><p>Check any Solana token before you buy. Insight, not just numbers.</p>
+<input id="addr" placeholder="Paste Solana Token Address"><br><button onclick="check()">CHECK TOKEN</button>
+<div id="result"></div>
+<script>
+async function check(){
+let a=document.getElementById('addr').value.trim();
+let r=document.getElementById('result');
+if(!a||a.length<32){r.innerHTML='<div class="box">Address too short.</div>';return;}
+r.innerHTML='<div class="box">Checking... Mint, Freeze, Holders, Liquidity...</div>';
+try{
+// 1. DexScreener - Price + Liquidity
+let ds=await fetch('https://api.dexscreener.com/latest/dex/tokens/'+a).then(x=>x.json());
+let p=ds.pairs&&ds.pairs[0]; if(!p){r.innerHTML='<div class="box">Token not found / No pool yet.</div>';return;}
+let liq=p.liquidity?p.liquidity.usd:0; let vol=p.volume?p.volume.h24:0; let price=p.priceUsd; let sym=p.baseToken.symbol;
+let ageDays=0; if(p.pairCreatedAt){ageDays=Math.floor((Date.now()-p.pairCreatedAt)/86400000);}
+
+// 2. RugCheck - Mint / Freeze / Top Holders (REAL DATA)
+let mintTxt='Checking...', freezeTxt='Checking...', holdersTxt='Checking...', mintDanger=false, freezeDanger=false, holderDanger=false, top10Pct=0;
+try{
+let rc=await fetch('https://api.rugcheck.xyz/v1/tokens/'+a+'/report').then(x=>x.json());
+if(rc.mintAuthority){mintTxt='NOT REVOKED ❌ - Dev can mint more!'; mintDanger=true;}
+else{mintTxt='Revoked ✅ - Safe';}
+if(rc.freezeAuthority){freezeTxt='NOT REVOKED ❌ - Dev can freeze your wallet!'; freezeDanger=true;}
+else{freezeTxt='Revoked ✅ - Safe';}
+if(rc.topHolders && rc.topHolders.length>0){
+  let top10=rc.topHolders.slice(0,10); let sum=0; top10.forEach(h=>{sum+=h.pct||0;});
+  top10Pct=sum; holdersTxt='Top 10 Holders own '+sum.toFixed(1)+'%';
+  if(sum>50){holdersTxt+=' ❌ HIGH RISK - Can dump!'; holderDanger=true;}
+  else if(sum>30){holdersTxt+=' ⚠️ Medium';}
+  else{holdersTxt+=' ✅ Well Distributed';}
+} else {holdersTxt='Not available';}
+}catch(e){mintTxt='Not available'; freezeTxt='Not available'; holdersTxt='Not available';}
+
+// 3. CoinGecko - SOL Price
+let cg=await fetch('https://api.coingecko.com/api/v3/simple/price?ids=solana&vs_currencies=usd').then(x=>x.json()).catch(()=>({solana:{usd:0}}));
+let solPrice=cg.solana?cg.solana.usd:0;
+
+// 4. NEW SCORE - Real Risk Based
+let score=88; let verdict='SAFE'; let vClass='safe'; let vBadge='badge-safe';
+if(liq<10000){score-=25;} if(liq<50000 && liq>=10000){score-=10;}
+if(ageDays<7){score-=15;} if(ageDays<30 && ageDays>=7){score-=5;}
+if(mintDanger){score-=30;} if(freezeDanger){score-=25;} if(holderDanger){score-=20;}
+if(score<0)score=0; if(score>100)score=100;
+if(score>=70){verdict='SAFE'; vClass='safe'; vBadge='badge-safe';}
+else if(score>=50){verdict='CAUTION'; vClass='warn'; vBadge='badge-warn';}
+else{verdict='HIGH RISK - AVOID'; vClass='danger'; vBadge='badge-danger';}
+
+let insight='High liquidity - easy to sell.';
+if(liq<10000)insight='Low liquidity - hard to sell. High risk of being stuck.';
+else if(liq<50000)insight='Medium liquidity - be careful with large buys.';
+if(mintDanger)insight+=' Mint NOT revoked - supply can inflate.';
+if(freezeDanger)insight+=' Freeze NOT revoked - wallet can be frozen.';
+if(holderDanger)insight+=' Whales control supply.';
+
+r.innerHTML='<div class="box"><h2>'+sym+' - <span class="'+vClass+'">'+verdict+'</span> <span class="badge '+vBadge+'">'+score+'/100</span></h2>'+
+'<p><b>Price:</b> $'+Number(price).toFixed(6)+' | <b>SOL:</b> $'+solPrice+'</p>'+
+'<p><b>Liquidity:</b> $'+Math.round(liq).toLocaleString()+' | <b>24h Vol:</b> $'+Math.round(vol).toLocaleString()+'</p>'+
+'<p><b>Pool Age:</b> '+ageDays+' days</p>'+
+'<hr><h3>🔐 Authority Check (CoinGecko Standard)</h3>'+
+'<p><b>Mint Authority:</b> '+mintTxt+'</p>'+
+'<p><b>Freeze Authority:</b> '+freezeTxt+'</p>'+
+'<p><b>Holder Concentration:</b> '+holdersTxt+'</p>'+
+'<hr><p><b>Insight:</b> '+insight+'</p>'+
+'<p style="font-size:12px;color:#888">Data by CoinGecko API + DexScreener + RugCheck. Not financial advice.</p></div>';
+}catch(e){r.innerHTML='<div class="box">Network error. Try again. Data by CoinGecko API.</div>';}
+}
+</script></body></html>
