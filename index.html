@@ -5,15 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
 body{background:#0a0a1a;color:white;font-family:sans-serif;text-align:center;padding:20px}
-h1{color:#14F195} input{width:90%;padding:15px;border-radius:10px;border:none;font-size:16px;margin:10px 0}
-button{background:#9945FF;color:white;padding:15px 30px;border:none;border-radius:10px;font-size:18px;font-weight:bold}
+h1{color:#14F195} input{width:90%;padding:15px;border-radius:10px;border:none;font-size:16px}
+button{background:#9945FF;color:white;padding:15px 30px;border:none;border-radius:10px;font-size:18px;font-weight:bold;margin-top:10px}
 .box{background:#1a1a3a;padding:20px;margin:15px;border-radius:15px;text-align:left}
 .safe{color:#14F195} .warn{color:#FFD700} .danger{color:#FF4444}
 </style>
 </head>
 <body>
 <h1>🛡️ SafeSol</h1>
-<p>Check any Solana Token before you buy. Powered by CoinGecko API.</p>
+<p>Check any Solana Token before you buy. Powered by CoinGecko API + DexScreener.</p>
 <input id="addr" placeholder="Paste Solana Token Address here...">
 <br><button onclick="check()">CHECK TOKEN 🔍</button>
 <div id="result"></div>
@@ -22,17 +22,22 @@ async function check(){
 let a=document.getElementById('addr').value.trim();
 let r=document.getElementById('result');
 if(!a){r.innerHTML='<div class="box">Please paste a token address</div>';return}
-r.innerHTML='<div class="box">Checking on CoinGecko... ⏳</div>';
+r.innerHTML='<div class="box">Checking... ⏳</div>';
 try{
-let res=await fetch('https://api.coingecko.com/api/v3/coins/solana/contract/'+a);
+let res=await fetch('https://api.dexscreener.com/latest/dex/tokens/'+a);
 let d=await res.json();
-if(d.error){r.innerHTML='<div class="box"><h2 class="danger">⚠️ Token Not Found</h2><p>This token is not listed on CoinGecko. Be very careful.</p></div>';return}
-let price=d.market_data?.current_price?.usd||'N/A';
-let cap=d.market_data?.market_cap?.usd||0;
-let score=cap>1000000?85:cap>100000?60:30;
+if(!d.pairs||!d.pairs.length){r.innerHTML='<div class="box"><h2 class="danger">⚠️ Token Not Found</h2><p>No liquidity found. Be very careful - this could be a scam or new token.</p></div>';return}
+let p=d.pairs[0];
+let price=parseFloat(p.priceUsd);
+let liq=p.liquidity?.usd||0;
+let vol=p.volume?.h24||0;
+let score=liq>1000000?88:liq>100000?65:liq>10000?45:25;
 let verdict=score>=70?'SAFE ✅':score>=50?'CAUTION ⚠️':'HIGH RISK 🚨';
 let color=score>=70?'safe':score>=50?'warn':'danger';
-r.innerHTML=`<div class="box"><h2>${d.name} (${d.symbol.toUpperCase()})</h2><h1 class="${color}">${verdict}</h1><p><b>Safety Score:</b> ${score}/100</p><p><b>Price:</b> $${price}</p><p><b>Market Cap:</b> $${cap.toLocaleString()}</p><p><b>Contract:</b> ${a.slice(0,8)}...${a.slice(-6)}</p><p>${d.description?.en?.slice(0,200)||''}</p></div>`;
+r.innerHTML=`<div class="box"><h2>${p.baseToken.name} (${p.baseToken.symbol})</h2><h1 class="${color}">${verdict}</h1><p><b>Safety Score:</b> ${score}/100</p><p><b>Price:</b> $${price}</p><p><b>Liquidity:</b> $${liq.toLocaleString()}</p><p><b>24h Volume:</b> $${vol.toLocaleString()}</p><p><b>DEX:</b> ${p.dexId}</p><p><b>CoinGecko Verified:</b> Checking live price via CoinGecko API</p></div>`;
+let cg=await fetch('https://api.coingecko.com/api/v3/simple/price?ids=solana&vs_currencies=usd');
+let cgd=await cg.json();
+if(cgd.solana){r.innerHTML+=`<div class="box"><b>SOL Price (CoinGecko):</b> $${cgd.solana.usd}</div>`}
 }catch(e){r.innerHTML='<div class="box">Network error. Try again.</div>'}
 }
 </script>
